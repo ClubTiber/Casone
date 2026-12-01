@@ -95,26 +95,32 @@
  "stats": {
   "geo_esatta": 581,
   "web_online": 67,
-  "prezzo_auto": 148,
+  "prezzo_auto": 147,
   "stato_attiva": 94,
-  "prezzo_nd": 456,
-  "stato_ok": 621,
+  "prezzo_nd": 452,
+  "stato_ok": 617,
   "stato_dubbia": 14,
   "web_non_verificabile": 12,
   "prezzo_libera": 109,
   "web_reindirizzato": 2,
   "web_pagina_inesistente": 1,
+  "prezzo_semi": 5,
   "prezzo_testo": 10,
   "web_generico": 3,
   "web_dominio_inesistente": 4,
   "prezzo_da": 7,
   "stato_chiusa": 5,
-  "geo_indirizzo": 86,
-  "geo_comune": 67,
-  "prezzo_semi": 4
+  "geo_indirizzo": 85,
+  "geo_comune": 64
  },
- "n": 734,
+ "n": 730,
  "verifica": {
-  "case_con_cambi": 308
+  "case_con_cambi": 305
+ },
+ "unite": {
+  "cia390": "or6636",
+  "cia168": "or4400",
+  "cia868": "or6487",
+  "cia87": "or4260"
  }
 }

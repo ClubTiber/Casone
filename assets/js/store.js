@@ -2,7 +2,7 @@
 // Liste (con "Preferite" fissa), note/stato/voto per casa, confronto, ricerche salvate, preferenze.
 // Tutto si può esportare in un file JSON e reimportare (sostituendo, unendo o come liste separate).
 
-import { MYSTATUSL } from './data.js';
+import { MYSTATUSL, D, canonId } from './data.js';
 
 const KEY = 'casone:v1';
 const listeners = new Set();
@@ -98,6 +98,26 @@ export function setPref(k, v) { S.prefs[k] = v; emit('prefs'); }
 export function setLastFilters(f) { S.filters = f; persist(); }
 export const lastFilters = () => S.filters;
 
+// ---- case unite: liste, note e confronto passano dalla scheda tolta a quella rimasta
+export function remapIds() {
+  const u = D.META && D.META.unite; if (!u) return false;
+  let ch = false;
+  for (const l of S.lists) {
+    const ids = [...new Set(l.ids.map(canonId))];
+    if (ids.length !== l.ids.length || ids.some((x, i) => x !== l.ids[i])) { l.ids = ids; ch = true; }
+  }
+  for (const [o, n] of Object.entries(u)) {
+    const a = S.notes[o]; if (!a) continue;
+    const b = S.notes[n];
+    S.notes[n] = b ? { ...a, ...b, note: [b.note, a.note].filter(Boolean).filter((v, i, x) => x.indexOf(v) === i).join('\n— ') || undefined } : a;
+    delete S.notes[o]; ch = true;
+  }
+  const c = [...new Set(S.compare.map(canonId))];
+  if (c.join() !== S.compare.join()) { S.compare = c; ch = true; }
+  if (ch) persist();
+  return ch;
+}
+
 // ---- esporta / importa
 export function exportData(author) {
   return {
@@ -146,6 +166,7 @@ export function importData(obj, mode, label) {
       S.notes[id] = { ...m, note: [m.note, `${tag}: ${extra}`].filter(Boolean).join('\n'), updated: new Date().toISOString() };
     }
   }
+  remapIds();
   emit('all');
 }
 export function clearAll() { const p = S.prefs; S = blank(); S.prefs = p; emit('all'); }

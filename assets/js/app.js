@@ -1,6 +1,6 @@
 // Avvio, navigazione tra le sezioni e collegamenti tra frase, filtri, schede e mappa.
 import { $, $$, debounce, toast, icon } from './util.js';
-import { D, loadCore, loadDetails } from './data.js';
+import { D, loadCore, loadDetails, canonId } from './data.js';
 import * as store from './store.js';
 import * as FL from './filters.js';
 import * as Q from './query.js';
@@ -18,6 +18,7 @@ async function boot() {
   const sprite = fetch('assets/icons.svg').then(r => r.text()).then(t => { $('#sprite').outerHTML = t; });
   try { await Promise.all([loadCore(), sprite]); }
   catch (e) { $('#cards').innerHTML = `<div class="empty"><h3>I dati non si sono caricati</h3><p>Ricarica la pagina. Se hai aperto il file dal computer, avvia un piccolo server (vedi README).</p></div>`; console.error(e); return; }
+  store.remapIds();
 
   FL.buildPanel();
   FL.bindOptions();
@@ -118,7 +119,7 @@ function show(view) {
 async function route() {
   const h = location.hash || '#/';
   if (h.startsWith('#/casa/')) {
-    const id = decodeURIComponent(h.slice(7));
+    const id = canonId(decodeURIComponent(h.slice(7)));
     if ($('#view-explore').hidden && $('#view-lists').hidden && $('#view-data').hidden) show('explore');
     Q.closePop();
     await openDetail(id);
@@ -132,7 +133,7 @@ async function route() {
   if (h.startsWith('#/dati')) { lastBase = h; show('data'); renderData(); document.title = 'I dati · Casone'; return; }
   if (h.startsWith('#/lista')) {
     const p = new URLSearchParams(h.split('?')[1] || '');
-    const ids = (p.get('ids') || '').split(',').filter(id => D.byId.has(id));
+    const ids = [...new Set((p.get('ids') || '').split(',').map(canonId))].filter(id => D.byId.has(id));
     const name = p.get('n') || 'Lista condivisa';
     location.replace('#/liste');
     if (ids.length) importModal({ app: 'casone', lists: [{ id: 'shared', name, color: store.COLORS[2], ids }], notes: {} }, name, 'separate');

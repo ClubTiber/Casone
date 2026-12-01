@@ -11,13 +11,15 @@ export async function loadCore() {
   D.byId = new Map(H.map(h => [h.id, h]));
   return D;
 }
+// case che erano due schede e ora sono una (stessa casa su entrambi i portali): id vecchio → id rimasto
+export const canonId = id => (D.META && D.META.unite && D.META.unite[id]) || id;
 export function loadDetails() {
   if (!detailsP) detailsP = fetch('data/details.json').then(r => r.json()).then(d => {
     D.details = d;
     // il testo completo entra nella ricerca libera
     for (const h of D.H) {
       const x = d[h.id]; if (!x) continue;
-      h._full = norm([x.sintesi, ...(x.descr_or || []), ...(x.descr_cia || []), ...((x.sito && x.sito.testo) || []), x.vicino, x.esterni, x.sport, x.cucina, x.regole].filter(Boolean).join(' '));
+      h._full = norm([...(x.alias || []), x.sintesi, ...(x.descr_or || []), ...(x.descr_cia || []), ...((x.sito && x.sito.testo) || []), x.vicino, x.esterni, x.sport, x.cucina, x.regole].filter(Boolean).join(' '));
     }
     return d;
   });

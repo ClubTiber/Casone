@@ -292,6 +292,8 @@ def main():
         if cin and not re.match(r"^IT\d", cin or "") and cin.lower() not in ("esente",): cin = cin
         camere = next((p.get("stanze") for p in pcias if p.get("stanze")), None)
         bagni = next((p.get("bagni") for p in pcias if p.get("bagni")), None)
+        if h.get("cia_vecchia"):  # scheda CIA precedente a una ristrutturazione: camere e bagni non valgono più
+            camere = bagni = None
         dist = dict(h.get("dist") or {})
         for p in pcias:
             for it in p.get("sezioni", {}).get("Nelle vicinanze", []):
@@ -317,16 +319,19 @@ def main():
             if not re.match(r"https?://", u): u = "http://" + u
             p = urlparse(u).netloc.lower().split(":")[0].removeprefix("www.").split(".")
             return p[-2] if len(p) >= 2 else p[0]
-        redirected = bool(web and web.get("ok") and sld(web["urls"][0]) != sld(web.get("url")))
+        import unicodedata
+        nn = lambda s: unicodedata.normalize("NFD", (s or "").lower()).encode("ascii", "ignore").decode()
+        def about_house():
+            blob = nn(" ".join([web.get("titolo") or "", web.get("meta") or "", " ".join(web.get("testo") or []), web.get("url") or ""]))
+            toks = [t for t in re.findall(r"[a-z]+", nn(h["nome"])) if t not in STOP and len(t) >= 3]
+            return any(t in blob for t in toks) or nn(h["comune"]) in blob
+        # un rimando a un altro dominio che parla ancora della casa (es. a un sito gratuito) non è un dominio riusato
+        redirected = bool(web and web.get("ok") and sld(web["urls"][0]) != sld(web.get("url")) and not about_house())
         site_ok = bool(web and web.get("ok")) and not redirected and not web.get("parcheggiato")
         # sito generico (ente, associazione) che non nomina né la casa né il comune: si tiene il link ma non i contenuti
         generic = False
         if site_ok:
-            import unicodedata
-            nn = lambda s: unicodedata.normalize("NFD", (s or "").lower()).encode("ascii", "ignore").decode()
-            blob = nn(" ".join([web.get("titolo") or "", web.get("meta") or "", " ".join(web.get("testo") or []), web.get("url") or ""]))
-            toks = [t for t in re.findall(r"[a-z]+", nn(h["nome"])) if t not in STOP and len(t) >= 3]
-            generic = not (any(t in blob for t in toks) or nn(h["comune"]) in blob)
+            generic = not about_house()
             if generic:
                 site_ok = False
         site_host = urlparse(web["url"]).netloc.lower().removeprefix("www.") if site_ok else (urlparse(h["contatti"].get("web") or "").netloc.lower().removeprefix("www.") if h["contatti"].get("web") else "")
@@ -560,6 +565,8 @@ def main():
     meta["stats"] = dict(stats)
     meta["n"] = len(index)
     meta["verifica"] = {"case_con_cambi": len(report)}
+    # case che erano due schede e ora sono una: il sito sposta su quella rimasta liste, note e link salvati
+    meta["unite"] = {old: h["id"] for h in H for old in h.get("unite") or []}
     os.makedirs(A.out, exist_ok=True)
     json.dump(index, open(os.path.join(A.out, "houses.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     json.dump(details, open(os.path.join(A.out, "details.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

@@ -1,6 +1,6 @@
 # Casone · case per gruppi in autogestione
 
-Sito per trovare, salvare e confrontare **734 case per gruppi in autogestione** in tutta Italia
+Sito per trovare, salvare e confrontare **730 case per gruppi in autogestione** in tutta Italia
 (parrocchie, scout, associazioni, campi scuola, ritiri). I dati vengono da
 [ospitalitareligiosa.it](https://ospitalitareligiosa.it) e
 [caseinautogestione.it](https://www.caseinautogestione.it), ricontrollati scheda per scheda
@@ -120,6 +120,18 @@ Per ogni casa si raccolgono segnali:
 
 Ne risultano quattro livelli: *attiva*, *nessuna anomalia*, *da verificare*, *probabilmente chiusa*.
 Sono indizi, non certezze: prima di escludere una casa conviene telefonare.
+
+### Doppioni e case collegate
+
+Nell'elenco di base (`scripts/base/houses_base.json`) ogni casa compare una volta sola:
+
+- la stessa casa presente su **entrambi i portali** è un'unica scheda con due voci in `fonti`
+  (e il nome dell'altro portale in `alias`). Se una scheda viene unita a un'altra dopo la
+  pubblicazione, il suo vecchio id va in `unite`: il sito sposta su quella rimasta liste, note
+  e link già salvati da chi lo usa;
+- case **diverse** dello stesso complesso o della stessa gestione (case confinanti, rifugi dello
+  stesso santuario, case della stessa parrocchia) restano separate e sono legate da `collegate`,
+  che la scheda mostra con un'etichetta e i link alle altre.
 
 ## Crediti e note
 
