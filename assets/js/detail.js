@@ -33,8 +33,14 @@ export function closeDetail(silent) {
 }
 export const isOpen = () => dlg().open;
 
+// link breve alla pagina da cui viene un'informazione trovata sul web
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return webLabel(u); } };
+const srcLink = u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(hostOf(u))}</a>`;
+const srcA = u => u ? ` <span class="srcl">· ${srcLink(u)}</span>` : '';
+
 function render(h, det) {
   const n = store.note(h.id);
+  const ric = det.ricerca || {};
   const p = priceInfo(h, F.grp, stayNights());
   const photos = det.foto || (h.foto || []).map(s => ({ s, b: s }));
   const nPh = photos.length;
@@ -55,7 +61,7 @@ function render(h, det) {
   const t = F.da ? tariffFor(h, F.da) : null;
 
   const facts = `<div class="facts">
-    <div class="fact"><span class="l">Posti letto</span><span class="v">${h.posti || '?'}</span>${h.posti_alt ? `<span class="s">${h.posti_alt} secondo l'altro portale</span>` : ''}${h.camere || h.bagni ? `<span class="s">${h.camere ? h.camere + ' camere' : ''}${h.camere && h.bagni ? ' · ' : ''}${h.bagni ? h.bagni + ' bagni' : ''}</span>` : ''}</div>
+    <div class="fact"><span class="l">Posti letto</span><span class="v">${h.posti || '?'}</span>${h.posti_alt ? `<span class="s">${h.posti_alt} secondo l'altro portale</span>` : ''}${ric.posti ? `<span class="s">${ric.posti.v} secondo ${esc(ric.posti.u ? hostOf(ric.posti.u) : 'il web')}</span>` : ''}${h.camere || h.bagni ? `<span class="s">${h.camere ? h.camere + ' camere' : ''}${h.camere && h.bagni ? ' · ' : ''}${h.bagni ? h.bagni + ' bagni' : ''}</span>` : ''}</div>
     <div class="fact"><span class="l">Prezzo</span>${p.ask ? `<span class="v ask">da chiedere</span><span class="s">non indicato nelle schede</span>` : `<span class="v">${esc(p.main)}</span><span class="s">${esc([p.unit, p.sub].filter(Boolean).join(' · '))}</span>`}
       ${t && (t.auto || t.semi) ? `<span class="s"><b>Nelle tue date: € ${fmtEuro(t.auto || t.semi)}</b> ${t.auto ? 'autogestione' : 'semigestione'}</span>` : ''}
       ${p.est ? `<span class="s">≈ € ${nf.format(Math.round(p.est))} per ${F.grp} persone${stayNights() ? ' e ' + stayNights() + ' notti' : ' a notte'}</span>` : ''}</div>
@@ -86,7 +92,7 @@ function render(h, det) {
       <button type="button" class="btn primary block" data-ask>${icon('send')} Prepara la richiesta</button>
       <div class="clist" style="margin-top:12px">${wa.join('')}${tel.join('')}${em.join('')}${web}${soc.join('')}${portal}
       ${nothing ? `<a class="crow" href="${esc(g)}" target="_blank" rel="noopener">${icon('search')}<span class="cv">Cerca i recapiti sul web</span><span class="ck">Google</span></a>` : ''}</div>
-      ${c.fonte ? `<p class="small" style="margin:8px 0 0">Alcuni recapiti non sono nella scheda del portale: li abbiamo trovati sul web (${esc(c.fonte)}).</p>` : ''}
+      ${c.fonte || (c.fw || []).length ? `<p class="small" style="margin:8px 0 0">Alcuni recapiti non sono nella scheda del portale: li abbiamo trovati sul web (${[c.fonte ? esc(c.fonte) : '', ...(c.fw || []).map(srcLink)].filter(Boolean).join(', ')}).</p>` : ''}
       ${(det.cia_contatto || []).length && nothing ? '<p class="small" style="margin:8px 0 0">Su caseinautogestione.it i recapiti non sono pubblici: si scrive al gestore dal portale (o al portale: 049 9813241).</p>' : ''}</div>`;
 
   // ---- mie note
@@ -110,6 +116,10 @@ function render(h, det) {
       ${ps.join(' ').length > 900 ? '<button type="button" class="link" data-expand>Leggi tutto</button>' : ''}<p class="srcnote">${esc(lab)}</p>`;
   const descrHtml = descr.length ? oneDescr(descr[0]) + (descr.length > 1 ? `<details class="more-descr"><summary>${descr.length === 2 ? 'Un’altra descrizione' : `Altre ${descr.length - 1} descrizioni`} (${descr.slice(1).map(d => d[0].replace(/^Dal(la)? (scheda di |sito web della casa )?/, '').replace(/^\(|\)$/g, '')).join(', ')})</summary>${descr.slice(1).map(d => `<div style="margin-top:14px">${oneDescr(d)}</div>`).join('')}</details>` : '')
     : (det.sintesi ? `<div class="prose"><p>${esc(det.sintesi)}</p></div>` : '<p class="small">Nessuna descrizione nelle schede.</p>');
+
+  // ---- trovato sul web (ricerca casa per casa)
+  const ricHtml = (ric.note || []).length ? `<ul class="flist">${ric.note.map(x => `<li>${icon('info')}<span>${esc(x.t)}${srcA(x.u)}</span></li>`).join('')}</ul>
+    <p class="srcnote">Dalla ricerca sul web${ric.data ? ' del ' + fmtDate(ric.data) : ''}: informazioni da confermare con la casa.</p>` : '';
 
   // ---- servizi
   const featHtml = `<div class="feat-groups">${FEAT_GROUPS.map(([g, keys]) => {
@@ -156,8 +166,9 @@ function render(h, det) {
     ${tar.length ? `<div class="tscroll"><table class="tartable"><thead><tr><th>Periodo</th><th>Autogestione</th><th>Semigestione</th><th>Min. persone</th><th>Caparra</th></tr></thead><tbody>${tar.map(x => `<tr><td>${esc(x.periodo || '')}</td><td class="n">${x.auto ? '€ ' + fmtEuro(x.auto) : '–'}</td><td class="n">${x.semi ? '€ ' + fmtEuro(x.semi) : '–'}</td><td class="n">${x.min_posti || '–'}</td><td class="n">${x.caparra ? '€ ' + fmtEuro(x.caparra) : '–'}</td></tr>`).join('')}</tbody></table></div><p class="srcnote">Prezzi a persona al giorno, da caseinautogestione.it.</p>` : ''}
     ${det.prezzi_scheda ? `<p><b>Dalla scheda:</b> ${esc(det.prezzi_scheda)}</p>` : ''}
     ${(det.prezzi_txt || []).length ? `<p style="margin-bottom:4px"><b>Prezzi citati nei testi</b></p><ul class="flist">${det.prezzi_txt.map(x => `<li>${icon('euro')}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
+    ${(ric.prezzi || []).length ? `<p style="margin:12px 0 4px"><b>Prezzi trovati sul web</b></p><ul class="flist">${ric.prezzi.map(x => `<li>${icon('euro')}<span>${esc(x.t)}${srcA(x.u)}</span></li>`).join('')}</ul>` : ''}
     ${(det.costi_extra || []).length ? `<p style="margin:12px 0 4px"><b>Costi extra e caparre</b></p><ul class="flist">${det.costi_extra.map(x => `<li>${icon('info')}<span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
-    ${!tar.length && !det.prezzi_scheda && !(det.prezzi_txt || []).length ? `<p>${h.libera ? 'Offerta libera (di solito più le utenze).' : 'Il prezzo non è indicato: chiedilo con la richiesta di disponibilità.'}</p>` : ''}`;
+    ${!tar.length && !det.prezzi_scheda && !(det.prezzi_txt || []).length && !(ric.prezzi || []).length ? `<p>${h.libera ? 'Offerta libera (di solito più le utenze).' : 'Il prezzo non è indicato: chiedilo con la richiesta di disponibilità.'}</p>` : ''}`;
 
   // ---- calendario (solo caseinautogestione.it)
   const hasCal = (h.src || []).includes('CIA');
@@ -166,7 +177,7 @@ function render(h, det) {
   // ---- verifica
   const sig = det.segnali || [];
   const sito = det.sito;
-  const verify = `<ul class="signals">${sig.length ? sig.map(s => `<li class="${s.p > 0 ? 'p' : s.p < 0 ? 'n' : 'z'}">${icon(s.p > 0 ? 'check' : s.p < 0 ? 'alert' : 'info')}<span style="color:var(--ink)">${esc(s.t)}</span></li>`).join('') : `<li class="z">${icon('info')}<span>Nessun segnale particolare: la scheda è presente sul portale.</span></li>`}</ul>
+  const verify = `<ul class="signals">${sig.length ? sig.map(s => `<li class="${s.p > 0 ? 'p' : s.p < 0 ? 'n' : 'z'}">${icon(s.p > 0 ? 'check' : s.p < 0 ? 'alert' : 'info')}<span style="color:var(--ink)">${esc(s.t)}${srcA(s.u)}</span></li>`).join('') : `<li class="z">${icon('info')}<span>Nessun segnale particolare: la scheda è presente sul portale.</span></li>`}</ul>
     ${sito && sito.generico ? `<p class="small" style="margin-top:10px">Il sito indicato (<a href="${esc(sito.url)}" target="_blank" rel="noopener">${esc(webLabel(sito.url))}</a>) è quello generale dell'ente o dell'associazione e non parla di questa casa: non ne abbiamo preso testi, foto o recapiti.</p>` : ''}
     ${sito && sito.url && sito.titolo && !sito.generico ? `<p class="small" style="margin-top:10px">Sito controllato: <a href="${esc(sito.url)}" target="_blank" rel="noopener">${esc(webLabel(sito.url))}</a> — “${esc(sito.titolo)}”${sito.pagine ? ` · ${sito.pagine.length} pagine lette` : ''}</p>` : ''}
     ${sito && sito.stato && sito.stato !== 'online' ? `<p class="small">Sito indicato: ${esc(webLabel(sito.url || ''))} — ${esc(webState[sito.stato] || sito.stato)}${sito.verso ? ` (${esc(sito.verso)}): non lo apriamo` : ''}${sito.stato === 'non_verificabile' ? ' (risponde solo senza https o con certificato non valido: provalo dal tuo browser)' : ''}</p>` : ''}
@@ -192,8 +203,9 @@ function render(h, det) {
           <div class="d-chips">${chips}</div>
           ${h.stato === 'chiusa' ? `<p class="badbox" style="margin-top:14px">${icon('alert')} ${esc((sig.find(s => s.p < 0) || {}).t || 'Probabilmente chiusa')}. Verifica prima di organizzare.</p>` : h.stato === 'dubbia' ? `<p class="warnbox" style="margin-top:14px">${icon('alert')} ${esc((sig.find(s => s.p < 0) || {}).t || 'Da verificare')}: conviene telefonare prima.</p>` : ''}
           ${facts}
-          <nav class="secnav" aria-label="Sezioni della scheda">${[['s-descr', 'Descrizione'], ['s-serv', 'Spazi e servizi'], ['s-prezzi', 'Prezzi'], calHtml ? ['s-cal', 'Calendario'] : null, ['s-dove', 'Dove si trova'], ['s-info', 'Tutto il resto'], ['s-contatti', 'Contatti e note', 'm']].filter(Boolean).map(([id, l, m]) => [id, l, m]).map(([id, l, m]) => `<a href="#${id}" data-jump="${id}" class="${m ? 'only-mobile' : ''}">${l}</a>`).join('')}</nav>
+          <nav class="secnav" aria-label="Sezioni della scheda">${[['s-descr', 'Descrizione'], ricHtml ? ['s-web', 'Dal web'] : null, ['s-serv', 'Spazi e servizi'], ['s-prezzi', 'Prezzi'], calHtml ? ['s-cal', 'Calendario'] : null, ['s-dove', 'Dove si trova'], ['s-info', 'Tutto il resto'], ['s-contatti', 'Contatti e note', 'm']].filter(Boolean).map(([id, l, m]) => [id, l, m]).map(([id, l, m]) => `<a href="#${id}" data-jump="${id}" class="${m ? 'only-mobile' : ''}">${l}</a>`).join('')}</nav>
           <section class="sect" id="s-descr"><h2>Descrizione</h2>${descrHtml}</section>
+          ${ricHtml ? `<section class="sect" id="s-web"><h2>Trovato sul web</h2>${ricHtml}</section>` : ''}
           <section class="sect" id="s-serv"><h2>Spazi e servizi</h2>${featHtml}
             ${ciaHtml ? `<details class="sub"><summary>Più dettagli: cucina, accessi, divieti <small>da caseinautogestione.it</small></summary><div style="margin-top:14px">${ciaHtml}</div></details>` : ''}</section>
           <section class="sect" id="s-prezzi"><h2>Prezzi e condizioni</h2>${priceSect}</section>

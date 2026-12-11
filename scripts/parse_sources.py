@@ -201,6 +201,34 @@ def parse_cia(s, cid):
     d["web_descr"] = list(dict.fromkeys(u.rstrip(".,;") for u in URL.findall(alltxt)))
     return d
 
+def merge_or_en(d, folder):
+    """La versione inglese della scheda mostra spesso sito, telefoni e WhatsApp che quella italiana nasconde:
+    si aggiungono i recapiti mancanti (le etichette inglesi sono tradotte male, contano i nomi dei campi)."""
+    if not os.path.isdir(folder):
+        return
+    n = 0
+    for f in sorted(os.listdir(folder)):
+        pid = f[:-5]
+        if not f.endswith(".html") or pid not in d or d[pid].get("errore"):
+            continue
+        try:
+            e = parse_or(open(os.path.join(folder, f), encoding="utf-8", errors="replace").read(), pid)
+        except Exception:  # noqa
+            continue
+        it = d[pid]
+        dg = lambda t: re.sub(r"\D", "", t)[-9:]
+        added = []
+        for k in ("tel", "whatsapp", "email"):
+            have = {dg(x) if k != "email" else x.lower() for x in it.get(k) or []}
+            new = [x for x in e.get(k) or [] if (dg(x) if k != "email" else x.lower()) not in have]
+            if new:
+                it[k] = (it.get(k) or []) + new; added += new
+        if e.get("web") and not it.get("web"):
+            it["web"] = e["web"]; added.append(e["web"])
+        if added:
+            it["da_scheda_en"] = added; n += 1
+    print("or: recapiti in più dalla versione inglese per", n, "schede")
+
 def main():
     cache, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
@@ -217,6 +245,8 @@ def main():
                 d[pid] = fn(s, pid)
             except Exception as e:  # noqa
                 d[pid] = {"id": pid, "errore": repr(e)}
+        if src == "or":
+            merge_or_en(d, os.path.join(cache, "or_en"))
         res[src] = d
         json.dump(d, open(os.path.join(out, f"parsed_{src}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
         print(src, len(d), "schede;", sum(1 for x in d.values() if x.get("errore")), "errori")

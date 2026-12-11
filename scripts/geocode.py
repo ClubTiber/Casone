@@ -21,6 +21,7 @@ def hav(a, b, c, d):
 def clean_street(addr, comune):
     a = addr or ""
     a = re.sub(r"\(.*?\)", "", a)
+    a = re.sub(r"\s+-\s+\d{5}\b.*$", "", a)  # formato di ospitalitareligiosa.it: "Via Roma 1 - 12345 Comune"
     a = a.split(",")[0] if comune and comune.lower() in a.lower() else a
     a = re.sub(r"\bn\.?\s*(?=\d)", "", a, flags=re.I)
     a = re.sub(r"\b(loc\.|località|frazione|fraz\.)\s*", "", a, flags=re.I)

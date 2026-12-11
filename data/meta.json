@@ -1,5 +1,5 @@
 {
- "date": "2026-11-27",
+ "date": "2026-12-11",
  "codes": {
   "p": {
    "S": "Singoli",
@@ -94,28 +94,32 @@
  },
  "stats": {
   "geo_esatta": 581,
-  "web_online": 67,
+  "web_online": 150,
   "prezzo_auto": 147,
-  "stato_attiva": 94,
-  "prezzo_nd": 452,
-  "stato_ok": 617,
-  "stato_dubbia": 14,
-  "web_non_verificabile": 12,
+  "stato_attiva": 185,
+  "prezzo_nd": 440,
+  "stato_ok": 515,
+  "stato_dubbia": 25,
+  "web_non_verificabile": 15,
   "prezzo_libera": 109,
-  "web_reindirizzato": 2,
-  "web_pagina_inesistente": 1,
   "prezzo_semi": 5,
-  "prezzo_testo": 10,
-  "web_generico": 3,
-  "web_dominio_inesistente": 4,
+  "prezzo_testo": 22,
+  "web_reindirizzato": 1,
+  "web_pagina_inesistente": 3,
+  "web_generico": 5,
+  "web_dominio_inesistente": 13,
   "prezzo_da": 7,
   "stato_chiusa": 5,
-  "geo_indirizzo": 85,
-  "geo_comune": 64
+  "geo_indirizzo": 99,
+  "geo_comune": 50
  },
  "n": 730,
  "verifica": {
-  "case_con_cambi": 305
+  "case_con_cambi": 398
+ },
+ "ricerca": {
+  "data": "2026-12-11",
+  "case": 174
  },
  "unite": {
   "cia390": "or6636",

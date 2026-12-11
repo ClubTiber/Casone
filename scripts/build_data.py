@@ -39,6 +39,9 @@ def digits(t):
     elif d.startswith("39") and len(d) >= 11 and d[2] == "3": d = d[2:]
     return d.lstrip("+")
 
+# prefissi telefonici di tre cifre (gli altri, tranne 02 e 06, ne hanno quattro)
+AREA3 = set("010 011 015 019 030 031 035 039 040 041 045 049 050 051 055 059 070 071 075 079 080 081 085 089 090 091 095 099".split())
+
 def fmt_phone(n):
     """Formatta un numero italiano normalizzato (senza +39)."""
     if n.startswith("3") and len(n) == 10:
@@ -46,6 +49,8 @@ def fmt_phone(n):
     if n.startswith("0"):
         if n[:2] in ("02", "06") :
             return f"+39 {n[:2]} {n[2:]}"
+        if n[:3] in AREA3:
+            return f"+39 {n[:3]} {n[3:]}"
         return f"+39 {n[:4]} {n[4:]}" if len(n) >= 9 else f"+39 {n}"
     return n
 
@@ -206,8 +211,8 @@ def dns_exists(host, cache):
 
 def main():
     ap = argparse.ArgumentParser()
-    for a in ("base", "meta", "or", "cia", "web", "geo", "dns", "out", "today"):
-        ap.add_argument("--" + a, required=a not in ("dns",))
+    for a in ("base", "meta", "or", "cia", "web", "geo", "dns", "out", "today", "ricerca"):
+        ap.add_argument("--" + a, required=a not in ("dns", "ricerca"))
     A = ap.parse_args()
     TODAY = date.fromisoformat(A.today)
     H = json.load(open(A.base, encoding="utf-8"))
@@ -217,6 +222,10 @@ def main():
     WEB = {w["id"]: w for w in json.load(open(A.web, encoding="utf-8"))} if os.path.exists(A.web) else {}
     GEO = json.load(open(A.geo, encoding="utf-8")) if os.path.exists(A.geo) else {}
     DNS = json.load(open(A.dns, encoding="utf-8")) if A.dns and os.path.exists(A.dns) else {}
+    # ricerca sul web casa per casa (recapiti, stato, note con la fonte): scripts/base/ricerca_web.json
+    ric_path = A.ricerca or os.path.join(os.path.dirname(A.base), "ricerca_web.json")
+    RIC = json.load(open(ric_path, encoding="utf-8")) if os.path.exists(ric_path) else {}
+    RIC_DATE = RIC.pop("_data", None)
 
     index, details, report = [], {}, []
     stats = Counter()
@@ -226,18 +235,20 @@ def main():
         por = next((POR.get(f["id"]) for f in fonti if f["s"] == "OR"), None)
         pcias = [PCIA[f["id"]] for f in fonti if f["s"] == "CIA" and f["id"] in PCIA]
         web = WEB.get(hid)
+        ric = RIC.get(hid) or {}
         ch = []  # modifiche rispetto ai dati di base
         rows = (por or {}).get("rows", {})
 
         # --- posizione
-        lat, lon, geo = h["lat"], h["lon"], "comune"
+        # "geo" nel file di base: coordinate già controllate a mano (dall'indirizzo o dalla località)
+        lat, lon, geo = h["lat"], h["lon"], h.get("geo") or "comune"
         if por and por.get("lat"):
             dkm = hav(h["lat"], h["lon"], por["lat"], por["lon"])
             if dkm < 45:
                 lat, lon, geo = por["lat"], por["lon"], "esatta"
             else:
                 ch.append(f"posizione sul portale a {round(dkm)} km dal comune: ignorata")
-        elif GEO.get(hid, {}).get("lat"):
+        elif GEO.get(hid, {}).get("lat") and not h.get("geo"):
             lat, lon, geo = GEO[hid]["lat"], GEO[hid]["lon"], "indirizzo"
         stats["geo_" + geo] += 1
 
@@ -337,25 +348,30 @@ def main():
         site_host = urlparse(web["url"]).netloc.lower().removeprefix("www.") if site_ok else (urlparse(h["contatti"].get("web") or "").netloc.lower().removeprefix("www.") if h["contatti"].get("web") else "")
         toks = name_tokens(h)
         phones = {}
-        def addp(raw, src):
+        def addp(raw, src, u=None):
             n = digits(raw)
             if not (8 <= len(n) <= 11) or n[0] not in "038": return
             if n not in phones: phones[n] = {"n": fmt_phone(n), "k": phone_kind(n), "src": [src]}
             elif src not in phones[n]["src"]: phones[n]["src"].append(src)
+            if u and src == "web" and "scheda" not in phones[n]["src"]: phones[n].setdefault("u", u)
         # i recapiti di base con "fonte" sono stati trovati con ricerche sul web, non nella scheda del portale
         base_src = "web" if h["contatti"].get("fonte") else "scheda"
         for t in h["contatti"].get("tel", []) or []: addp(t, base_src)
         for t in (por or {}).get("tel", []): addp(t, "scheda")
         if site_ok:
             for t in web.get("tel", []): addp(t, "sito")
+        for t in ric.get("tel", []): addp(t["n"], "web", t.get("fonte"))
         wa = {}
         for t in (por or {}).get("whatsapp", []):
             n = digits(t)
-            if len(n) >= 9: wa[n] = fmt_phone(n)
+            if len(n) == 10 and n.startswith("3"): wa[n] = fmt_phone(n)  # WhatsApp solo su cellulari
         if site_ok:
             for t in web.get("whatsapp", []):
                 n = digits(t)
-                if len(n) >= 9: wa[n] = fmt_phone(n)
+                if len(n) == 10 and n.startswith("3"): wa[n] = fmt_phone(n)  # WhatsApp solo su cellulari
+        for t in ric.get("whatsapp", []):
+            n = digits(t["n"])
+            if len(n) == 10 and n.startswith("3"): wa[n] = fmt_phone(n)  # WhatsApp solo su cellulari
         emails = []
         for e in (h["contatti"].get("email") or []) + (por or {}).get("email", []):
             e = norm_email(e)
@@ -366,10 +382,16 @@ def main():
         for p in [por] + pcias:
             for e in (p or {}).get("email_descr", []):
                 if norm_email(e) not in emails and "ospitalitareligiosa" not in e: emails.append(norm_email(e))
-        webu = (web.get("url") if site_ok else None) or h["contatti"].get("web") or (por or {}).get("web")
+        for e in ric.get("email", []):
+            if norm_email(e["e"]) not in emails: emails.append(norm_email(e["e"]))
+        # pagine dove la ricerca sul web ha trovato recapiti che le schede non hanno
+        known = {digits(t) for t in (h["contatti"].get("tel") or []) + (por or {}).get("tel", [])} | {norm_email(e) for e in (h["contatti"].get("email") or []) + (por or {}).get("email", [])}
+        fw = list(dict.fromkeys([x["fonte"] for x in ric.get("tel", []) + ric.get("whatsapp", []) if x.get("fonte") and digits(x["n"]) not in known]
+                                + [x["fonte"] for x in ric.get("email", []) if x.get("fonte") and norm_email(x["e"]) not in known]))
+        webu = (web.get("url") if site_ok else None) or h["contatti"].get("web") or (por or {}).get("web") or (ric.get("web") or {}).get("url")
         if redirected: webu = web["urls"][0]
         if generic: webu = web.get("url") or webu
-        social = web.get("social", []) if site_ok else []
+        social = list(dict.fromkeys((web.get("social", []) if site_ok else []) + [x["url"] for x in ric.get("social", [])]))
         form_or = bool(por and por.get("modulo"))
         cia_ids = [f["id"] for f in fonti if f["s"] == "CIA"]
         old_tel = {digits(t) for t in h["contatti"].get("tel", []) or []}
@@ -407,6 +429,7 @@ def main():
         # --- prezzi
         pm = price_mentions(descr_or + descr_cia + ([h["prezzi"]] if h.get("prezzi") else []) + ([h["prezzo_txt"]] if h.get("prezzo_txt") else []))
         site_pm = price_mentions(web.get("prezzi", []) if site_ok else [])
+        ric_pm = price_mentions([x["t"] for x in ric.get("prezzi", [])])
         cia_auto = [t["auto"] for t in tar if t.get("auto")]
         cia_semi = [t["semi"] for t in tar if t.get("semi")]
         prezzo = None
@@ -417,9 +440,9 @@ def main():
         elif h.get("prezzo_da") is not None:
             prezzo = {"v": h["prezzo_da"], "u": "persona", "t": "da", "f": "scheda"}
         else:
-            bt = best_text_price(pm) or best_text_price(site_pm)
+            bt = best_text_price(pm) or best_text_price(site_pm) or best_text_price(ric_pm)
             if bt:
-                prezzo = {**bt, "t": "testo", "f": "descrizione" if best_text_price(pm) else "sito web"}
+                prezzo = {**bt, "t": "testo", "f": "descrizione" if best_text_price(pm) else "sito web" if best_text_price(site_pm) else "ricerca sul web"}
             elif cia_semi:
                 prezzo = {"v": min(cia_semi), "max": max(cia_semi), "u": "persona", "t": "semi", "f": "tariffe caseinautogestione.it"}
             elif h.get("prezzo_semi") is not None:
@@ -437,6 +460,11 @@ def main():
         sig = []  # (polarità, codice, testo)
         if h.get("chiusa"):
             sig.append((-3, "chiusa", h.get("avvisi") or "Segnalata come chiusa"))
+        rs = ric.get("stato") or {}
+        RS = {"attiva": (2, "web_attiva"), "chiusa": (-3, "web_chiusa"), "venduta": (-3, "web_chiusa"), "non più per gruppi": (-3, "web_chiusa"),
+              "in ristrutturazione": (-2, "web_lavori"), "dubbia": (-1, "web_dubbia")}
+        if rs.get("v") in RS and rs.get("perche"):
+            sig.append((*RS[rs["v"]], "Sul web: " + rs["perche"], rs.get("fonte")))
         def ctx(t, m):
             a = max(t.rfind(".", 0, m.start()), t.rfind("\n", 0, m.start()), t.rfind("·", 0, m.start())) + 1
             ends = [i for i in (t.find(".", m.end()), t.find("\n", m.end()), t.find("·", m.end())) if i >= 0]
@@ -474,6 +502,7 @@ def main():
             stale_cia = not por and not tar and not occ
             sig.append((-1 if stale_cia else 0, "scheda_vecchia", f"La scheda cita solo anni fino al {max(ty)}"))
         has_direct = bool(phones or emails or wa or (site_ok and web_state == "online"))
+        if ric.get("web") and not web: has_direct = True
         if form_or:
             sig.append((1, "aderente", "Aderisce a ospitalitareligiosa.it (modulo di contatto attivo)"))
         if not has_direct and not form_or and not cia_ids:
@@ -527,7 +556,7 @@ def main():
             "foto": [(f["b"] if f["o"] == "OR" else f["s"]) for f in foto[:6]], "nf": len(foto), "vid": len(video),
             "c": {k: v for k, v in {
                 "tel": [p for p in phones.values()], "wa": list(wa.values()), "email": emails, "web": webu, "webs": web_state,
-                "form": form_or, "social": social[:4], "fonte": h["contatti"].get("fonte")}.items() if v},
+                "form": form_or, "social": social[:4], "fonte": h["contatti"].get("fonte"), "fw": fw[:4]}.items() if v},
             "src": sorted({f["s"] for f in fonti}),
             "occ": ranges(occ), "tar": tar or None,
             "stato": stato, "nuovo": bool(h.get("nuovo")), "cin": cin, "visite": (por or {}).get("visite"),
@@ -542,7 +571,12 @@ def main():
             "sintesi": h.get("descr"), "descr_or": descr_or, "descr_cia": descr_cia,
             "sito": ({"url": web.get("url"), "titolo": web.get("titolo"), "meta": web.get("meta"), "testo": site_txt, "anni": web.get("anni"), "pagine": web.get("pagine")} if site_ok else
                      {"url": web.get("url"), "titolo": web.get("titolo"), "generico": True} if generic else ({"stato": web_state, "url": (web.get("urls") or [None])[0], "verso": (urlparse(web["url"]).netloc if redirected else None), "tentativi": web.get("tentativi")} if web else None)),
-            "segnali": [{"p": s[0], "c": s[1], "t": s[2]} for s in sig],
+            "segnali": [{k: v for k, v in {"p": s[0], "c": s[1], "t": s[2], "u": s[3] if len(s) > 3 else None}.items() if v is not None} for s in sig],
+            "ricerca": ({k: v for k, v in {
+                "note": [{"t": x["t"], "u": x.get("fonte")} for x in ric.get("note", [])],
+                "prezzi": [{"t": x["t"], "u": x.get("fonte")} for x in ric.get("prezzi", [])],
+                "posti": ({"v": ric["posti"]["v"], "u": ric["posti"].get("fonte")} if ric.get("posti") and ric["posti"].get("v") != posti else None),
+                "data": RIC_DATE}.items() if v} if ric.get("note") or ric.get("prezzi") or ric.get("posti") else None),
             "prezzi_txt": price_snips, "costi_extra": extra_costs, "prezzi_scheda": h.get("prezzi") or h.get("prezzo_txt"),
             "minimo": h.get("minimo"), "avvisi": h.get("avvisi"), "periodi": h.get("periodi"), "periodi_cia": h.get("periodi_cia"),
             "gestione_txt": rows.get("trattamento") or h.get("gestione") or h.get("gestione_cia"),
@@ -565,6 +599,7 @@ def main():
     meta["stats"] = dict(stats)
     meta["n"] = len(index)
     meta["verifica"] = {"case_con_cambi": len(report)}
+    meta["ricerca"] = {"data": RIC_DATE, "case": sum(1 for k in RIC if k in details)} if RIC else None
     # case che erano due schede e ora sono una: il sito sposta su quella rimasta liste, note e link salvati
     meta["unite"] = {old: h["id"] for h in H for old in h.get("unite") or []}
     os.makedirs(A.out, exist_ok=True)

@@ -401,6 +401,7 @@ dialog.detail[open] { animation: slidein .22s ease-out; }
 .prose.clamp { max-height: 22em; overflow: hidden; position: relative; }
 .prose.clamp::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5em; background: linear-gradient(transparent, var(--paper)); }
 .srcnote { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+.srcl { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .feat-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
 .feat-groups h4 { font-size: 13px; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
 .flist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }

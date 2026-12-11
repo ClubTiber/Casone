@@ -34,6 +34,12 @@ def main():
             p = os.path.join(d, f["id"] + ".html")
             if refresh or not os.path.exists(p):
                 jobs.append((f["url"], p))
+            if f["s"] == "OR":
+                # la versione inglese della scheda mostra a volte sito e telefoni che quella italiana nasconde
+                d2 = os.path.join(cache, "or_en"); os.makedirs(d2, exist_ok=True)
+                p2 = os.path.join(d2, f["id"] + ".html")
+                if refresh or not os.path.exists(p2):
+                    jobs.append((f["url"].replace("/strutture/ad/", "/en/structures/ad/"), p2))
         for a in h.get("altri", []) or []:
             pass
     print(len(jobs), "pagine da scaricare", flush=True)

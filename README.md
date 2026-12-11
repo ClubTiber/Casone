@@ -99,22 +99,35 @@ bash scripts/aggiorna_dati.sh
 
 Lo script, partendo dall'elenco di base (`scripts/base/houses_base.json`):
 
-1. riscarica le schede dei due portali (`fetch_pages.py`);
+1. riscarica le schede dei due portali (`fetch_pages.py`), per ospitalitareligiosa.it anche la
+   versione inglese, che mostra recapiti (sito, cellulare, WhatsApp) nascosti in quella italiana;
 2. ne estrae foto, coordinate, video, descrizioni complete, recapiti, tariffe per periodo,
    date occupate e tutte le dotazioni (`parse_sources.py`);
 3. visita il sito web di ogni casa: risponde? è parcheggiato o scaduto? estrae email, telefoni,
    WhatsApp, social, foto, testo e prezzi citati (`check_websites.py`; per i siti che non
    rispondono controlla con il DNS se il dominio esiste ancora);
 4. ricava la posizione dall'indirizzo per le case senza coordinate (`geocode.py`, OpenStreetMap
-   Nominatim, 1 richiesta al secondo);
+   Nominatim, 1 richiesta al secondo); salta le case con `geo` nell'elenco di base, la cui
+   posizione è stata controllata a mano;
 5. unisce tutto, calcola prezzi, recapiti e **affidabilità** e scrive `data/` (`build_data.py`).
+
+### Ricerca sul web
+
+`scripts/base/ricerca_web.json` raccoglie quello che si è trovato cercando ogni casa sul web
+(altri siti e schede, portali turistici, articoli): sito, social, telefoni, email, WhatsApp,
+segnali di attività o chiusura (`stato`), posti, prezzi e note. Ogni voce ha la `fonte`, cioè la
+pagina da cui viene, e la scheda la mostra come link; telefoni ed email sono tenuti solo se
+compaiono davvero nella pagina citata. Il file non viene rigenerato dallo script: si aggiorna a
+mano (o con un assistente) e `build_data.py` lo legge se c'è. La chiave `_data` è la data
+della ricerca.
 
 ### Come viene stimata l'affidabilità
 
 Per ogni casa si raccolgono segnali:
 
 - **positivi**: calendario con prenotazioni future, sito online che cita l'anno in corso o il
-  precedente, modulo di contatto attivo sul portale, scheda che cita date recenti;
+  precedente, modulo di contatto attivo sul portale, scheda che cita date recenti, attività
+  recenti trovate con la ricerca sul web;
 - **negativi**: scheda segnalata chiusa, testi come “momentaneamente chiusa”, “chiusa per lavori”,
   dominio del sito inesistente o parcheggiato, pagina non più esistente, sito fermo da molti anni.
 

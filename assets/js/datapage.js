@@ -21,7 +21,7 @@ export async function renderData() {
   const prob = H.filter(h => h.stato === 'chiusa' || h.stato === 'dubbia').sort((a, b) => (a.stato === 'chiusa' ? 0 : 1) - (b.stato === 'chiusa' ? 0 : 1) || a.nome.localeCompare(b.nome, 'it'));
   const hist = (counts, labels, onClick) => `<div class="hist">${counts.map((n, i) => `<button type="button" data-h="${i}" style="height:${Math.max(2, n / Math.max(...counts) * 100)}%" title="${labels[i]}: ${n} case" aria-label="${labels[i]}: ${n} case"></button>`).join('')}</div><div class="hist-x">${labels.map(l => `<span>${l}</span>`).join('')}</div>`;
   el.innerHTML = `<div class="page-in">
-    <div class="page-head"><div><h1>I dati</h1><p>Le case vengono da ${esc(SRC.OR[0])} e ${esc(SRC.CIA[0])}, unite quando sono la stessa struttura. Il ${fmtDate(M.date)} ogni scheda è stata riletta e confrontata con i dati del ${esc(M.date_base || '')}; sono stati controllati anche i siti web delle case.</p></div></div>
+    <div class="page-head"><div><h1>I dati</h1><p>Le case vengono da ${esc(SRC.OR[0])} e ${esc(SRC.CIA[0])}, unite quando sono la stessa struttura. Il ${fmtDate(M.date)} ogni scheda è stata riletta e confrontata con i dati del ${esc(M.date_base || '')}; sono stati controllati anche i siti web delle case${M.ricerca ? ` e, per ${nf.format(M.ricerca.case)} case, cercate altre informazioni sul web (aggiornamento in corso)` : ''}.</p></div></div>
     <div class="stats">
       <div class="stat"><b>${nf.format(total)}</b><span>case con autogestione</span></div>
       <div class="stat"><b>${nf.format(photos)}</b><span>foto da schede e siti</span></div>
@@ -44,7 +44,8 @@ export async function renderData() {
     </section>
     <section class="sect"><h2>Come leggere i dati</h2><div class="prose" style="font-size:16px">
       <p><b>Posti e prezzi.</b> I posti letto sono quelli dichiarati; se i due portali danno numeri diversi li mostriamo entrambi. Il prezzo viene, in quest'ordine, dalle tariffe per periodo di caseinautogestione.it, dal prezzo indicato nella scheda e, se manca, dai prezzi citati nelle descrizioni o nel sito della casa (segnato come “circa”). Molte case non pubblicano prezzi: in quel caso trovi “prezzo da chiedere”.</p>
-      <p><b>Posizione.</b> Per le case di ospitalitareligiosa.it la posizione è quella della mappa nella scheda; per le altre è ricavata dall'indirizzo con OpenStreetMap o, se non trovata, è il centro del comune (indicato come “posizione approssimata”).</p>
+      <p><b>Posizione.</b> Per le case di ospitalitareligiosa.it la posizione è quella della mappa nella scheda; per le altre è ricavata dall'indirizzo con OpenStreetMap o controllata a mano e, se non trovata, è il centro del comune (indicato come “posizione approssimata”).</p>
+      <p><b>Ricerca sul web.</b> Per ogni casa cerchiamo sul web, una alla volta, il sito, altre schede (portali turistici delle regioni, siti di parrocchie e associazioni, articoli) e segnali di attività o di chiusura. Quello che troviamo compare nella scheda della casa sotto “Trovato sul web”, sempre con il link alla pagina da cui viene; telefoni ed email sono tenuti solo se compaiono davvero in quella pagina. Sono informazioni da confermare con la casa.</p>
       <p><b>Calendario.</b> Le date occupate vengono dal calendario di caseinautogestione.it, che non tutti i gestori aggiornano: una data libera non garantisce la disponibilità.</p>
       <p><b>Le tue liste.</b> Preferite, liste, note e voti restano solo nel tuo browser (nessun account, nessun server). Per non perderli o per condividerli usa “Esporta” in Le mie case.</p>
       <p><b>Foto.</b> Le foto si caricano direttamente dai portali e dai siti delle case, che ne restano proprietari.</p>

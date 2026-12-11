@@ -20,9 +20,14 @@ import json, sys
 w = sys.argv[1]
 H = json.load(open('scripts/base/houses_base.json', encoding='utf-8'))
 o = json.load(open(f'{w}/parsed_or.json', encoding='utf-8')); c = json.load(open(f'{w}/parsed_cia.json', encoding='utf-8'))
+try:  # sito trovato con la ricerca sul web: si prova per primo
+    R = json.load(open('scripts/base/ricerca_web.json', encoding='utf-8'))
+except FileNotFoundError:
+    R = {}
 items = []
 for h in H:
-    urls = [h['contatti'].get('web')] if h['contatti'].get('web') else []
+    urls = [R[h['id']]['web']['url']] if (R.get(h['id']) or {}).get('web') else []
+    if h['contatti'].get('web'): urls.append(h['contatti']['web'])
     for f in h['fonti']:
         p = (o if f['s'] == 'OR' else c).get(f['id'], {})
         if p.get('web'): urls.append(p['web'])
@@ -40,12 +45,15 @@ python3 - "$WORK" <<'PY'
 import json, sys
 w = sys.argv[1]
 H = json.load(open('scripts/base/houses_base.json', encoding='utf-8'))
-c = json.load(open(f'{w}/parsed_cia.json', encoding='utf-8'))
+o = json.load(open(f'{w}/parsed_or.json', encoding='utf-8')); c = json.load(open(f'{w}/parsed_cia.json', encoding='utf-8'))
 qs = []
 for h in H:
-    if any(f['s'] == 'OR' for f in h['fonti']): continue
-    cid = [f['id'] for f in h['fonti'] if f['s'] == 'CIA'][0]
-    qs.append({'id': h['id'], 'indirizzo': c.get(cid, {}).get('indirizzo') or h.get('indirizzo'), 'comune': h['comune'], 'prov': h['prov'], 'lat': h['lat'], 'lon': h['lon']})
+    if h.get('geo'): continue  # coordinate già controllate a mano nel file di base
+    por = next((o.get(f['id'], {}) for f in h['fonti'] if f['s'] == 'OR'), None)
+    if por is not None and por.get('lat'): continue  # la scheda di ospitalitareligiosa.it ha già le coordinate
+    pcia = next((c.get(f['id'], {}) for f in h['fonti'] if f['s'] == 'CIA'), {})
+    ind = (por or {}).get('indirizzo') or pcia.get('indirizzo') or h.get('indirizzo')
+    qs.append({'id': h['id'], 'indirizzo': ind, 'comune': h['comune'], 'prov': h['prov'], 'lat': h['lat'], 'lon': h['lon']})
 json.dump(qs, open(f'{w}/geo_q.json', 'w', encoding='utf-8'), ensure_ascii=False)
 PY
 python3 scripts/geocode.py "$WORK/geo_q.json" "$WORK/geocache.json"
